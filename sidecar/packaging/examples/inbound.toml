@@ -1,0 +1,37 @@
+# 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh
+# Inbound example (ICD I-1, config schema v2): PQC TLS in front of an unmodified
+# app. Peers connect to :9443 with SecP384r1MLKEM1024 + ML-DSA-87 (profile cnsa2,
+# no classical fallback) and must present a client cert whose SPKI pin is listed.
+# Key material is mounted read-only at /etc/lattice-sidecar/pki (compose) or
+# passed with LoadCredential= (systemd: use ${CREDENTIALS_DIRECTORY}/pki_<file>).
+#
+# Config v2: every inbound listener has a service_name (the DNS name clients
+# use; the served leaf's SAN must contain it), issued at enrolment and locked.
+# Before the first start, enrol it (signs pki/enrolled-services.json with your
+# ML-DSA-87 enrolment key; see CONFIG-REFERENCE.md, "Service names"):
+#   <cli> service enroll --init partner-in --signing-key <enrolment-mldsa87.key>
+# (<cli>: the image entrypoint, e.g. `docker run --rm --user 10001 -v ... <IMAGE>`)
+config_version = 2
+
+[admin]
+listen = "127.0.0.1:9901"          # loopback only: /health /ready /about
+
+# [services] may be left out: these are the defaults. systemd (LoadCredential=):
+#   record = "${CREDENTIALS_DIRECTORY}/pki_enrolled-services.json"
+#   verify_key = "${CREDENTIALS_DIRECTORY}/pki_enrolment-mldsa87.pub"
+[services]
+record = "/etc/lattice-sidecar/pki/enrolled-services.json"       # + enrolled-services.json.sig
+verify_key = "/etc/lattice-sidecar/pki/enrolment-mldsa87.pub"    # public half only on the host
+
+[[listener]]
+name = "partner-in"
+mode = "inbound"
+service_name = "partner.example"   # the name peers dial; in the server leaf's SAN
+listen = "0.0.0.0:9443"
+upstream = "app:8080"              # your unmodified app (host:port or unix:/path)
+crypto_profile = "cnsa2"
+classical_fallback = false
+cert = "/etc/lattice-sidecar/pki/server-mldsa87.crt"
+key = "/etc/lattice-sidecar/pki/server-mldsa87.key"
+trust = ["/etc/lattice-sidecar/pki/root-mldsa87.crt"]
+allowed_peers = "/etc/lattice-sidecar/pki/pins.txt"

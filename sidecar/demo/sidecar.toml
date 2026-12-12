@@ -1,0 +1,47 @@
+# 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+# Demo sidecar in front of an UNMODIFIED HTTP app (traefik/whoami on :8080,
+# sharing this sidecar's network namespace, so "localhost").
+# Key material is mounted read-only at /pki from the certgen volume.
+#
+# Config v2: each inbound listener has its own service name (browsers scope
+# cookies by host name, not port), in the leaf's SAN, enrolled in the signed
+# record by the compose `enrol` step before this sidecar starts.
+config_version = 2
+
+[admin]
+listen = "0.0.0.0:9901"
+
+# The demo keeps its record next to its throwaway PKI. The private enrolment key
+# is given to `service enroll` with --signing-key, never named here.
+[services]
+record = "/pki/enrolled-services.json"
+verify_key = "/pki/enrolment-mldsa87.pub"
+
+# Public listener: CNSA hybrid with classical fallback. PQC peers get
+# SecP384r1MLKEM1024 and an ML-DSA-87 identity; classical-only peers still
+# connect (P-384 / ECDSA cert), logged as "kex":"classical".
+[[listener]]
+name = "public"
+mode = "inbound"
+service_name = "public.boxcar.test"
+listen = "0.0.0.0:8443"
+upstream = "127.0.0.1:8080"
+crypto_profile = "cnsa2"
+classical_fallback = true
+cert = "/pki/server-mldsa87.crt"
+key = "/pki/server-mldsa87.key"
+classical_cert = "/pki/server-p384.crt"
+classical_key = "/pki/server-p384.key"
+
+# Partner listener: CNSA hybrid only, mutual TLS, only pinned ML-DSA-87 identities.
+[[listener]]
+name = "pinned"
+mode = "inbound"
+service_name = "partner.boxcar.test"
+listen = "0.0.0.0:9443"
+upstream = "127.0.0.1:8080"
+crypto_profile = "cnsa2"
+cert = "/pki/server-mldsa87.crt"
+key = "/pki/server-mldsa87.key"
+trust = ["/pki/root-mldsa87.crt"]
+allowed_peers = "/pki/pins.txt"

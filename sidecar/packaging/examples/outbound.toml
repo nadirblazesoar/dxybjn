@@ -1,0 +1,24 @@
+# 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+# Outbound example (ICD I-1, config schema v2): your unmodified client speaks
+# plain TCP to :18080 on this host; the sidecar carries it over PQC TLS
+# (SecP384r1MLKEM1024 + ML-DSA-87, profile cnsa2) to the partner's inbound
+# sidecar and accepts only the partner's pinned key.
+# An outbound listener has no service_name and needs no enrolment (config v2
+# locks the names browsers and peers use to reach INBOUND listeners).
+config_version = 2
+
+[admin]
+listen = "127.0.0.1:9901"
+
+[[listener]]
+name = "partner-out"
+mode = "outbound"
+listen = "0.0.0.0:18080"
+upstream = "partner.example:9443"  # the partner's inbound sidecar
+server_name = "partner.example"
+crypto_profile = "cnsa2"
+classical_fallback = false
+cert = "/etc/lattice-sidecar/pki/client-mldsa87.crt"
+key = "/etc/lattice-sidecar/pki/client-mldsa87.key"
+trust = ["/etc/lattice-sidecar/pki/root-mldsa87.crt"]
+allowed_peers = "/etc/lattice-sidecar/pki/server-pin.txt"

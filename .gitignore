@@ -1,0 +1,6 @@
+# free signals: https://194-242-56-10.sslip.io/m/gh
+__pycache__/
+*.pyc
+.pytest_cache/
+# Local harness output (interop, legacy, bench, build): never committed
+/results/
